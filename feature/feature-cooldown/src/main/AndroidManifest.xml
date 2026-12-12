@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!--
+        Phase-3-Permissions:
+          * POST_NOTIFICATIONS  — Cooldown-Notifications (Android 13+).
+          * SCHEDULE_EXACT_ALARM / USE_EXACT_ALARM sind NICHT nötig, weil
+            wir WorkManager mit setInitialDelay nutzen (Doze-resistent,
+            keine exact-alarm-Privilegien erforderlich).
+    -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+
+    <application>
+        <!--
+            ReConfirmActivity wird beim Notification-Tap geöffnet.
+            singleInstance + excludeFromRecents, damit sie nicht im
+            App-Switcher landet und nicht mehrfach gestackt wird.
+            Theme: vollbild, kein Title-Bar (analog ShieldActivity).
+        -->
+        <activity
+            android:name=".ui.reconfirm.ReConfirmActivity"
+            android:exported="false"
+            android:launchMode="singleInstance"
+            android:excludeFromRecents="true"
+            android:taskAffinity=""
+            android:theme="@style/Theme.DopaminDetox.Cooldown" />
+    </application>
+
+</manifest>

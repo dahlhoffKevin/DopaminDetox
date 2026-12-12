@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:tools="http://schemas.android.com/tools">
+
+    <!--
+        Cooldown-Theme — vollflächig, transparente System-Bars, keine
+        Animation. Wird sowohl von der ReConfirmActivity als auch (später)
+        von einer möglichen Passphrase-Setup-Activity genutzt. Eigene
+        Theme-Datei im Modul, damit feature-cooldown nicht auf
+        feature-blocking-Ressourcen angewiesen ist.
+    -->
+    <style name="Theme.DopaminDetox.Cooldown" parent="Theme.Material3.DayNight.NoActionBar">
+        <item name="android:windowBackground">@color/cooldown_bg</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+        <item name="android:windowFullscreen">true</item>
+        <item name="android:windowTranslucentNavigation">true</item>
+        <item name="android:windowAnimationStyle">@null</item>
+        <item name="android:enforceStatusBarContrast" tools:targetApi="29">false</item>
+        <item name="android:enforceNavigationBarContrast" tools:targetApi="29">false</item>
+    </style>
+
+</resources>

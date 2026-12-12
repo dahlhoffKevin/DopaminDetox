@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!--
+        Minimale System-Farbreferenzen für XML-Themes.
+        Die App-Farben leben in core-ui (Compose-Tokens).
+    -->
+    <color name="bg_base">#0B0C0F</color>
+    <color name="accent_ember">#E89070</color>
+    <color name="text_primary">#F2EFEA</color>
+
+    <color name="ic_launcher_background">#0B0C0F</color>
+</resources>

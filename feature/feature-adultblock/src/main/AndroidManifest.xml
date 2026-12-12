@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!--
+        BIND_VPN_SERVICE wird vom System gehalten — keine User-Permission, der
+        Schalter kommt über VpnService.prepare(). FOREGROUND_SERVICE +
+        FOREGROUND_SERVICE_SPECIAL_USE sind nötig, weil unser VpnService
+        zwingend foreground laufen muss, sobald er aktiv ist (Android 14+).
+
+        INTERNET ist NICHT optional, auch wenn die DopaminDetox-App sonst
+        kein eigenes Networking macht: der DNS-Forwarding-Pfad
+        (forwardUpstream → DatagramSocket → 1.1.1.1:53) öffnet einen UDP-
+        Socket, und ohne INTERNET-Permission verweigert Android den
+        socket()-Syscall mit EPERM. Das zerlegt nicht nur den DNS-Forward,
+        sondern killt die ganze App, weil der Service im selben Prozess
+        lebt — auf einem Phone gemessen 2026-05-18.
+    -->
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+
+    <application>
+
+        <!--
+            Der DNS-Sinkhole-VpnService. Foreground, weil Android 14+ jeden
+            längerlebigen Service in den Foreground zwingt, und außerdem
+            wollen wir die persistente Notification ohnehin als sichtbares
+            Anzeichen "Adult-Block läuft".
+
+            foregroundServiceType="specialUse" + property
+            "android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE" beschreibt
+            unseren Use-Case (Google verlangt das für sideload OK).
+        -->
+        <service
+            android:name=".AdultDomainBlockService"
+            android:exported="false"
+            android:permission="android.permission.BIND_VPN_SERVICE"
+            android:foregroundServiceType="specialUse">
+            <intent-filter>
+                <action android:name="android.net.VpnService" />
+            </intent-filter>
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="adult_domain_dns_sinkhole" />
+        </service>
+
+    </application>
+
+</manifest>

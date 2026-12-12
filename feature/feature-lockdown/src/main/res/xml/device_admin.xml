@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Für einen Device Owner müssen keine klassischen Admin-Policies deklariert
+    werden; alle Restriktionen laufen über DevicePolicyManager-APIs, die nur
+    dem Device Owner zustehen.
+-->
+<device-admin>
+    <uses-policies />
+</device-admin>

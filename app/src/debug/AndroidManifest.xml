@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Debug-Builds sind "testOnly": Nur solche Apps lassen sich per
+    `adb shell dpm remove-active-admin` wieder als Device Owner austragen.
+    Damit ist ein Probelauf auf dem Handy jederzeit rückgängig zu machen.
+    Installation nur mit `adb install -t` (Android Studio macht das selbst).
+-->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application android:testOnly="true" />
+</manifest>

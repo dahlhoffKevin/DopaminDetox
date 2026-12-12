@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!--
+        INTERNET ist Pflicht: der DNS-Forward öffnet einen UDP-Socket, ohne
+        die Permission scheitert schon socket() mit EPERM. FOREGROUND_SERVICE
+        + SPECIAL_USE, weil der VpnService ab Android 14 als Foreground-
+        Service laufen muss.
+    -->
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+
+    <application>
+
+        <service
+            android:name=".FilterVpnService"
+            android:exported="false"
+            android:foregroundServiceType="specialUse"
+            android:permission="android.permission.BIND_VPN_SERVICE">
+            <intent-filter>
+                <action android:name="android.net.VpnService" />
+            </intent-filter>
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="content_filter_dns" />
+        </service>
+
+    </application>
+
+</manifest>

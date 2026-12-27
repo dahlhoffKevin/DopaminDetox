@@ -21,6 +21,7 @@ import kotlinx.coroutines.flow.first
  *  | Eintrag später entfernen                 | ja   | sofort             |
  *  | SafeSearch / YouTube-Modus ausschalten   | ja   | sofort             |
  *  | Android-Auto-Pause einschalten           | ja   | sofort             |
+ *  | Entwicklermodus (ADB) einschalten        | ja   | sofort, dauerhaft  |
  *  | Pause (15 Min bis 4 h)                   | ja   | sofort             |
  *  | Pause vorzeitig beenden                  | nein | sofort             |
  *  | Komplett aufheben                        | ja   | Antrag, 24 h warten,|
@@ -136,6 +137,10 @@ class ProtectionManager @Inject constructor(
     suspend fun setPauseDuringAndroidAuto(enabled: Boolean, code: String?): ActionResult =
         if (!enabled) done { settingsRepository.setPauseDuringAndroidAuto(false) }
         else withOptionalCode(code) { settingsRepository.setPauseDuringAndroidAuto(true) }
+
+    suspend fun setDeveloperMode(enabled: Boolean, code: String?): ActionResult =
+        if (!enabled) done { settingsRepository.setDeveloperMode(false) }
+        else withOptionalCode(code) { settingsRepository.setDeveloperMode(true) }
 
     // --- internals ---------------------------------------------------------
 

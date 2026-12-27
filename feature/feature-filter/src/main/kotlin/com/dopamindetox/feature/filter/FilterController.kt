@@ -99,6 +99,9 @@ class FilterController @Inject constructor(
 
     internal fun notifyTunnelUp() {
         _tunnelUp.value = true
+        // Bei der ersten Aktivierung startet das System den Dienst selbst,
+        // nachdem setRunning() noch "Erlaubnis fehlt" gemeldet hat.
+        clearPermissionMissing()
     }
 
     internal fun notifyTunnelDown() {

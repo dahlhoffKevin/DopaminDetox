@@ -53,6 +53,12 @@ data class AppSettings(
      * die Ausnahme im VPN laufen soll (siehe [ExemptPackages]).
      */
     val pauseDuringAndroidAuto: Boolean = false,
+
+    /**
+     * Entwicklermodus: ADB und Entwickleroptionen bleiben dauerhaft erlaubt.
+     * Filter und alle anderen Sperren laufen weiter.
+     */
+    val developerMode: Boolean = false,
 ) {
     fun isPaused(nowMs: Long): Boolean = pauseUntilEpochMs > nowMs
 

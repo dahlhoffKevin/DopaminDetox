@@ -34,7 +34,7 @@ YouTube-Einschränkung und eine Sperrliste für **einzelne Seiten und Pfade**
 | Always-on-VPN | lässt sich nicht trennen, startet nach einem Absturz sofort neu |
 | VPN- und Privates-DNS-Einstellungen | kein anderes VPN, kein eigener DNS-Server |
 | Deinstallieren, Beenden, Daten löschen | für DopaminDetox und Brick |
-| Entwickleroptionen / ADB | kein Aushebeln per Computer |
+| Entwickleroptionen / ADB | kein Aushebeln per Computer (außer im Entwicklermodus, siehe unten) |
 | Abgesicherter Modus | würde die App deaktivieren |
 | Zurücksetzen über die Einstellungen | |
 | Weitere Nutzer, Arbeitsprofil, App-Klone, Private Space | kein Profil ohne Filter |
@@ -57,6 +57,7 @@ einmal.
 | Eintrag später entfernen, SafeSearch/YouTube-Einschränkung aus | 1 Code | sofort |
 | **Pause** (15 Min, 1 h oder 4 h) | 1 Code | sofort, danach automatisch wieder aktiv |
 | **Komplett aufheben** | 2 Codes | Antrag → 24 h warten → bestätigen |
+| **Entwicklermodus** (ADB erlauben) | 1 Code | sofort und dauerhaft, Ausschalten ohne Code |
 | Neue Codes erzeugen | 1 Code | alte Codes werden ungültig |
 
 Während einer Pause ist nur der DNS-Filter aus. Alle anderen Sperren
@@ -66,6 +67,19 @@ nicht zum Surfen auf gesperrten Seiten.
 
 Nach drei falschen Eingaben gibt es eine Wartezeit, die sich mit jedem
 weiteren Fehlversuch verdoppelt (bis 24 h).
+
+### Entwicklermodus
+
+Erlaubt ADB und Entwickleroptionen dauerhaft, Filter und alle anderen Sperren
+laufen weiter. Am Emulator (Android 17) geprüft: `pm clear`, `pm uninstall`
+und `pm disable-user` werden für DopaminDetox abgelehnt, `am force-stop`
+bleibt wirkungslos, privates DNS springt sofort zurück.
+
+Was mit ADB trotzdem geht und den Schutz schwächt:
+
+- `settings put global http_proxy …`: Verkehr über einen Proxy, z. B. am PC.
+- `cmd alarm set-time …`: Uhr verstellen und damit Pausen verlängern oder die
+  24-Stunden-Wartezeit abkürzen. Einen Code ersetzt das nicht.
 
 ---
 
@@ -201,7 +215,7 @@ Ab hier sind USB-Debugging und Entwickleroptionen gesperrt.
 
 ## Updates
 
-ADB ist nach der Einrichtung gesperrt. Updates kommen als APK-Datei aufs
+ADB ist nach der Einrichtung gesperrt (außer im Entwicklermodus). Updates kommen als APK-Datei aufs
 Handy, zum Beispiel per Cloud oder USB-Dateiübertragung, und werden über
 *Eigene Dateien* installiert. Voraussetzung: dieselbe Paket-ID
 (Release-Build) und derselbe Signaturschlüssel. Die Deinstallationssperre

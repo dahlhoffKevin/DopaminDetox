@@ -102,6 +102,19 @@ fun HomeScreen(
         }
 
         SectionSpacer()
+        SectionHeader("Entwicklung")
+        SettingsCard {
+            SettingsToggleRow(
+                title = "Entwicklermodus",
+                subtitle = "Erlaubt ADB und Entwickleroptionen. Der Filter bleibt aktiv.",
+                checked = settings.developerMode,
+                onCheckedChange = { on ->
+                    if (on) viewModel.request(CodeAction.DeveloperModeOn) else viewModel.disableDeveloperMode()
+                },
+            )
+        }
+
+        SectionSpacer()
         SectionHeader("Notfall")
         SettingsCard {
             SettingsRow(

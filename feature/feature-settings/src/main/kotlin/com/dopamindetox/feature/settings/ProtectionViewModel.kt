@@ -89,6 +89,13 @@ sealed interface CodeAction {
         override val explanation = "YouTube zeigt wieder alle Videos."
     }
 
+    data object DeveloperModeOn : CodeAction {
+        override val title = "Entwicklermodus einschalten"
+        override val explanation =
+            "USB-Debugging und Entwickleroptionen sind danach dauerhaft erlaubt, bis du den Modus " +
+                "wieder ausschaltest. Der Filter und alle anderen Sperren bleiben aktiv."
+    }
+
     data object AndroidAutoPauseOn : CodeAction {
         override val title = "Pause während Android Auto"
         override val explanation =
@@ -167,6 +174,8 @@ class ProtectionViewModel @Inject constructor(
     fun enableYoutubeRestriction() = launchAndReport { manager.setYoutubeRestricted(true, null) }
 
     fun disableAndroidAutoPause() = launchAndReport { manager.setPauseDuringAndroidAuto(false, null) }
+
+    fun disableDeveloperMode() = launchAndReport { manager.setDeveloperMode(false, null) }
 
     fun endPauseNow() {
         viewModelScope.launch {
@@ -259,6 +268,7 @@ class ProtectionViewModel @Inject constructor(
         CodeAction.SafeSearchOff -> manager.setSafeSearch(false, code)
         CodeAction.YoutubeRestrictionOff -> manager.setYoutubeRestricted(false, code)
         CodeAction.AndroidAutoPauseOn -> manager.setPauseDuringAndroidAuto(true, code)
+        CodeAction.DeveloperModeOn -> manager.setDeveloperMode(true, code)
     }
 
     private fun report(action: CodeAction, result: ActionResult) {

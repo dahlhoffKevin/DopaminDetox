@@ -36,6 +36,7 @@ class SettingsRepository @Inject constructor(
             removalEffectiveAtEpochMs = prefs[Keys.REMOVAL_EFFECTIVE_AT] ?: 0L,
             protectionRemoved = prefs[Keys.PROTECTION_REMOVED] ?: false,
             pauseDuringAndroidAuto = prefs[Keys.PAUSE_DURING_ANDROID_AUTO] ?: false,
+            developerMode = prefs[Keys.DEVELOPER_MODE] ?: false,
         )
     }
 
@@ -80,6 +81,9 @@ class SettingsRepository @Inject constructor(
     suspend fun setPauseDuringAndroidAuto(enabled: Boolean) =
         dataStore.edit { it[Keys.PAUSE_DURING_ANDROID_AUTO] = enabled }
 
+    suspend fun setDeveloperMode(enabled: Boolean) =
+        dataStore.edit { it[Keys.DEVELOPER_MODE] = enabled }
+
     // --- internals ---------------------------------------------------------
 
     private fun decode(raw: Set<String>?): Map<String, Long> =
@@ -119,5 +123,6 @@ class SettingsRepository @Inject constructor(
         val REMOVAL_EFFECTIVE_AT = longPreferencesKey("removal_effective_at")
         val PROTECTION_REMOVED = booleanPreferencesKey("protection_removed")
         val PAUSE_DURING_ANDROID_AUTO = booleanPreferencesKey("pause_during_android_auto")
+        val DEVELOPER_MODE = booleanPreferencesKey("developer_mode")
     }
 }

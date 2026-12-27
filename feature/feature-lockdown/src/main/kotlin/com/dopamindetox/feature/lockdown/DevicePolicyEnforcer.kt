@@ -48,8 +48,8 @@ class DevicePolicyEnforcer @Inject constructor(
 
         /**
          * Per Notfallcode pausiert: nur das Always-on-VPN wird freigegeben.
-         * Alle anderen Sperren bleiben, auch ADB: sonst ließen sich in der
-         * Pause per `adb shell pm clear` die App-Daten samt Codes löschen.
+         * Alle anderen Sperren bleiben. ADB hängt allein am Entwicklermodus
+         * ([AppSettings.developerMode]), nicht an der Pause.
          */
         PAUSED,
     }
@@ -63,7 +63,14 @@ class DevicePolicyEnforcer @Inject constructor(
         val dpm = dpm ?: return
         if (!isDeviceOwner()) return
 
-        restrictions.forEach { addRestriction(dpm, it) }
+        restrictions.forEach { key ->
+            // Entwicklermodus: nur ADB/Entwickleroptionen frei, alles andere bleibt.
+            if (key == UserManager.DISALLOW_DEBUGGING_FEATURES && settings.developerMode) {
+                clearRestriction(dpm, key)
+            } else {
+                addRestriction(dpm, key)
+            }
+        }
 
         val protectedPackages = protectedPackages()
         protectedPackages.forEach { pkg ->
@@ -165,7 +172,8 @@ class DevicePolicyEnforcer @Inject constructor(
         const val TAG = "DevicePolicyEnforcer"
 
         /**
-         * Gelten immer, auch während einer Pause. Schlüssel für
+         * Gelten immer, auch während einer Pause. Einzige Ausnahme: ADB im
+         * Entwicklermodus. Schlüssel für
          * neuere Android-Versionen als String, weil das Projekt gegen API 34
          * kompiliert; unbekannte Schlüssel ignoriert Android.
          */

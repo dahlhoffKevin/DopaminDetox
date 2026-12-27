@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="device_admin_label">DopaminDetox Schutz</string>
+    <string name="device_admin_description">Sperrt VPN-Einstellungen, Deinstallation und andere Umgehungswege des Inhaltsfilters. Aufhebbar nur mit einem Notfallcode.</string>
+</resources>

@@ -5,6 +5,15 @@
 > **Zielplattform**: Android 12+ (API 31+), persönlicher Sideload
 > **Sprache**: Kotlin, Jetpack Compose, Material 3 Expressive
 
+> **Neuausrichtung (Dezember 2026):** Die App ist jetzt ein reiner
+> **Inhaltsfilter** mit Device-Owner-Absicherung und Notfallcodes für eine
+> Vertrauensperson. App-Sperre, Challenges, Sleep Mode, Journal, Statistik
+> und der Cooldown-/Passphrase-Mechanismus sind entfernt; das App-Blocking
+> übernimmt Brick. Aktueller Stand, Sicherheitsmodell und Einrichtung stehen
+> in der **README**. Gültig bleiben aus diesem Dokument vor allem §2
+> (Tonalität), §3 (Design-System) und §6.4 (DNS-Filter). Die übrigen
+> Abschnitte sind historisch.
+
 Dieses Dokument ist die *Source of Truth* für die Architektur, Design-Sprache und Bauphasen der App. Es ist bewusst detailliert geschrieben, damit ich es in Teilen an KI-Coding-Modelle füttern kann, ohne dass die Kohärenz zwischen den Modulen leidet.
 
 ---

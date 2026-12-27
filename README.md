@@ -1,123 +1,236 @@
 # DopaminDetox
 
-Eine kleine Android-App, die mir hilft, den Reflex-Griff zu Social Media und
-Porn-Seiten zu unterbrechen. Kein Play-Store-Produkt — sideload-only, nur für
-mein eigenes Gerät.
+Ein Inhaltsfilter für mein eigenes Android-Handy (Galaxy S25 Ultra). Er
+sperrt explizite Seiten im ganzen System und lässt sich nur mit einem
+Notfallcode einer Vertrauensperson pausieren oder aufheben. Sideload-only,
+kein Play-Store-Produkt.
 
-> Das vollständige Konzept lebt in **[DESIGN.md](./DESIGN.md)** — Vision,
-> Designsprache, Architektur, Phasen-Roadmap. Diese README beschreibt nur, wie
-> man das Projekt zum ersten Mal aufmacht und auf dem Telefon zum Laufen
-> bringt.
-
----
-
-## Aktueller Stand: Phase 1 (Skelett)
-
-Phase 1 ist das absolute Minimum, das sich in der Hand bereits richtig anfühlt:
-
-- **Multi-Module-Gradle-Setup** mit `build-logic`-Convention-Plugins
-- **Design-System** in `core-ui` — Farben, Typografie, Spacing, Shapes, Motion
-- **AccessibilityService** (`AppMonitorService`), der erkennt, welche App
-  gerade in den Vordergrund kommt
-- **ShieldActivity** — Vollbild-Overlay, das sich über jede geblockte App legt
-- **Mathe-Challenge (Medium)** — zwei zweistellige Zahlen multiplizieren,
-  Custom-NumPad, leichte Shake-Animation bei falscher Antwort
-- **AccessGrantStore** — gewährt nach Lösen einen 5-Minuten-Grant, danach
-  greift das Shield wieder
-
-Was Phase 1 **noch nicht** kann (kommt in Phase 2+, siehe DESIGN.md §15):
-keine DataStore-/Room-Persistenz, keine Settings-UI, keine Blocklist-Editor,
-kein Sleep Mode, keine Notifications, keine DNS-Filterung.
+Das App-Blocking erledigt [Brick](https://getbrick.com); DopaminDetox
+schützt Brick zusätzlich vor Deinstallation und Beenden.
 
 ---
 
-## Voraussetzungen
+## Was die App macht
 
-| Tool             | Version                                              |
-| ---------------- | ---------------------------------------------------- |
-| Android Studio   | Iguana (2023.2.1) oder neuer — Koala/Ladybug empfohlen |
-| JDK              | 17 (Android Studio bringt das mit)                   |
-| Android-Gerät    | API 31+ (Android 12), USB-Debugging aktiviert        |
+**Filter (gilt für alle Apps):**
 
-Die Tool-Versionen werden vom Wrapper bzw. von der `gradle/libs.versions.toml`
-fixiert — du musst nichts manuell installieren außer Android Studio selbst.
+- Lokaler DNS-Filter als VPN. Nur DNS-Anfragen laufen durch die App, der
+  übrige Datenverkehr geht normal weiter.
+- ~76.000 mitgelieferte Erwachsenen-Domains plus eigene Domains, jeweils mit
+  allen Subdomains.
+- SafeSearch für Google, Bing und DuckDuckGo und der eingeschränkte Modus für
+  YouTube werden per DNS erzwungen, auch in der YouTube-App.
+- Bekannte DNS-over-HTTPS-Anbieter sind gesperrt, Firefox schaltet sein
+  eigenes DoH über die Mozilla-Canary-Domain ab.
+
+**Chrome-Richtlinien:** kein Inkognito, kein eigenes Secure DNS, SafeSearch,
+YouTube-Einschränkung und eine Sperrliste für **einzelne Seiten und Pfade**
+(z. B. `reddit.com/r/xyz`). Prüfbar in Chrome unter `chrome://policy`.
+
+**Device Owner** (einmalig per ADB eingerichtet) sperrt:
+
+| Sperre | Wozu |
+|---|---|
+| Always-on-VPN | lässt sich nicht trennen, startet nach einem Absturz sofort neu |
+| VPN- und Privates-DNS-Einstellungen | kein anderes VPN, kein eigener DNS-Server |
+| Deinstallieren, Beenden, Daten löschen | für DopaminDetox und Brick |
+| Entwickleroptionen / ADB | kein Aushebeln per Computer (außer im Entwicklermodus, siehe unten) |
+| Abgesicherter Modus | würde die App deaktivieren |
+| Zurücksetzen über die Einstellungen | |
+| Weitere Nutzer, Arbeitsprofil, App-Klone, Private Space | kein Profil ohne Filter |
+| Datum und Uhrzeit | Pausen und Wartezeiten lassen sich nicht abkürzen |
+
+**Android Auto** ist vom Tunnel ausgenommen, damit es weiter verbindet. Es
+zeigt selbst keine Webinhalte an; für alle anderen Apps bleibt der Filter
+aktiv.
+
+## Notfallausstieg
+
+Bei der Einrichtung erzeugt die App **10 Einmal-Codes**. Nur die
+Vertrauensperson sieht und verwahrt sie. Jeder Code funktioniert genau
+einmal.
+
+| Aktion | Code? | Wirkung |
+|---|---|---|
+| Domain oder Seite sperren, SafeSearch einschalten | nein | sofort |
+| Eintrag in den ersten 10 Minuten wieder entfernen | nein | sofort (Tippfehler) |
+| Eintrag später entfernen, SafeSearch/YouTube-Einschränkung aus | 1 Code | sofort |
+| **Pause** (15 Min, 1 h oder 4 h) | 1 Code | sofort, danach automatisch wieder aktiv |
+| **Komplett aufheben** | 2 Codes | Antrag → 24 h warten → bestätigen |
+| **Entwicklermodus** (ADB erlauben) | 1 Code | sofort und dauerhaft, Ausschalten ohne Code |
+| Neue Codes erzeugen | 1 Code | alte Codes werden ungültig |
+
+Während einer Pause ist nur der DNS-Filter aus. Alle anderen Sperren
+bleiben, auch die ADB-Sperre und die Chrome-Richtlinien (inklusive Chromes
+eigenem Erwachsenenfilter). Die Pause ist für technische Notfälle gedacht,
+nicht zum Surfen auf gesperrten Seiten.
+
+Nach drei falschen Eingaben gibt es eine Wartezeit, die sich mit jedem
+weiteren Fehlversuch verdoppelt (bis 24 h).
+
+### Entwicklermodus
+
+Erlaubt ADB und Entwickleroptionen dauerhaft, Filter und alle anderen Sperren
+laufen weiter. Am Emulator (Android 17) geprüft: `pm clear`, `pm uninstall`
+und `pm disable-user` werden für DopaminDetox abgelehnt, `am force-stop`
+bleibt wirkungslos, privates DNS springt sofort zurück.
+
+Was mit ADB trotzdem geht und den Schutz schwächt:
+
+- `settings put global http_proxy …`: Verkehr über einen Proxy, z. B. am PC.
+- `cmd alarm set-time …`: Uhr verstellen und damit Pausen verlängern oder die
+  24-Stunden-Wartezeit abkürzen. Einen Code ersetzt das nicht.
 
 ---
 
-## Erstes Setup
+## Bauen
 
-### 1. Projekt öffnen
+| Tool | Version |
+|---|---|
+| Android Studio | aktuell |
+| Gradle-JDK | **17** (Android Studio: *Settings → Build Tools → Gradle → Gradle JDK → Download JDK… → 17*) |
+| Gradle | 8.9 (über den Wrapper) |
 
-Android Studio → **File → Open** → den Ordner `DopaminDetox` auswählen.
+Die `gradle-wrapper.jar` ist nicht eingecheckt; Android Studio erzeugt sie
+beim ersten Sync. Ohne Studio, einmalig mit einer beliebigen Gradle-Installation:
 
-> **Wichtig:** Die `gradle-wrapper.jar` ist absichtlich **nicht** im Repo
-> mit eingecheckt (Binär-Artefakt). Beim ersten Sync wird Android Studio den
-> Wrapper automatisch nachgenerieren. Falls Studio motzt:
->
-> ```bash
-> # Aus einer beliebigen Gradle-Installation, einmalig:
-> gradle wrapper --gradle-version 8.9
-> ```
-
-Beim ersten Sync lädt Gradle die AGP, Compose-BOM, Hilt, KSP — das dauert
-einmalig 3-5 Minuten.
-
-### 2. Auf Gerät installieren
-
-USB-Kabel rein, USB-Debugging an. In Android Studio:
-
-- Run-Configuration **app** ist vorausgewählt
-- Build-Variante: **debug** (für persönliches Sideloading reicht das)
-- ▶ klicken
-
-Die App wird als `com.dopamindetox.app.debug` installiert (Suffix `.debug`,
-damit man parallel Release-Builds testen kann).
-
-### 3. Berechtigungen manuell freischalten
-
-Die zwei kritischen Permissions kann Android-Policy nicht per App-Dialog
-freigeben — der User muss sie aktiv in den System-Settings setzen. Die App
-führt von der Startseite (Phase-1-Home) dorthin:
-
-1. **Bedienungshilfen / Accessibility**
-   - In der App: *"Accessibility erlauben"* tippen
-   - System-Settings öffnen → **DopaminDetox** auswählen → einschalten
-   - Bestätigungs-Dialog mit *"Erlauben"* bestätigen
-2. **Über anderen Apps anzeigen / Overlay**
-   - In der App: *"Overlay erlauben"* tippen
-   - **DopaminDetox** → Toggle einschalten
-
-Beide Permissions sind nötig, damit das Shield über die gerade geöffnete App
-gelegt werden kann.
-
-### 4. Testen
-
-Phase 1 hat eine **fest verdrahtete Blocklist** (in
-`feature-blocking/Blocklist.kt`). Wer sie sehen will:
-
-```
-com.instagram.android, com.instagram.lite,
-com.zhiliaoapp.musically (TikTok), com.ss.android.ugc.trill,
-com.reddit.frontpage, com.google.android.youtube,
-com.twitter.android, com.snapchat.android,
-com.facebook.katana, com.facebook.lite,
-com.pinterest, com.linkedin.android
+```powershell
+gradle wrapper --gradle-version 8.9
 ```
 
-Test-Lauf:
+Zwei Varianten:
 
-1. Eine geblockte App öffnen (z.B. Instagram)
-2. **Sofort** sollte das Shield erscheinen: *"Kurze Pause."*
-3. Rechenaufgabe lösen → man landet zurück in der App, hat 5 Minuten Ruhe
-4. Statt rechnen: **"Schließen"** unten → man landet auf dem Home-Screen
+- **Debug** (`com.dopamindetox.app.debug`): Testmodus. ADB und Zurücksetzen
+  bleiben erlaubt, und die App ist `testOnly`, lässt sich also per ADB wieder
+  als Device Owner austragen. Für den Probelauf.
+- **Release** (`com.dopamindetox.app`): der Ernstfall, sperrt alles.
 
-Falls das Shield **nicht** erscheint:
-- Sind beide Permissions wirklich an? (System-Settings checken)
-- Logcat-Filter auf `AppMonitorService` setzen — der Service loggt jeden
-  Window-State-Change
-- Manche Hersteller (Xiaomi, OPPO, Samsung) töten Accessibility-Services
-  aggressiv. Für mich (Pixel): unproblematisch. Falls anderes Gerät: die App
-  in den Akku-Optimierungs-Whitelist nehmen.
+```powershell
+.\gradlew :app:assembleRelease
+```
+
+Die APK liegt dann unter `app/build/outputs/apk/release/app-release.apk`.
+
+> **Signatur aufheben!** Release-Builds werden mit dem Debug-Schlüssel dieses
+> Rechners signiert (`%USERPROFILE%\.android\debug.keystore`). Updates lassen
+> sich nur mit demselben Schlüssel installieren, und nach der Einrichtung
+> gibt es kein ADB mehr. Den Schlüssel also sichern.
+
+---
+
+## Einrichtung auf dem Galaxy S25 Ultra
+
+### 0. Probelauf (empfohlen)
+
+Den kompletten Ablauf einmal mit dem **Debug-Build** durchspielen: Filter,
+Chrome, Pause mit Code und die vollständige Aufhebung. Im Debug-Build dauert
+die Wartezeit bis zur Bestätigung nur 2 Minuten statt 24 Stunden. Notfalls
+lässt er sich auch per ADB austragen:
+
+```powershell
+adb shell dpm remove-active-admin com.dopamindetox.app.debug/com.dopamindetox.feature.lockdown.ProtectionAdminReceiver
+```
+
+```powershell
+adb uninstall com.dopamindetox.app.debug
+```
+
+Erst wenn alles passt, den Release-Build einrichten.
+
+### 1. Handy vorbereiten
+
+Android erlaubt einen Device Owner nur, wenn **keine Konten** und **keine
+weiteren Nutzer oder Profile** auf dem Gerät sind. Vorübergehend entfernen:
+
+1. *Einstellungen → Konten und Sicherung → Konten verwalten*: **alle** Konten
+   entfernen, also Google, **Samsung-Konto** und App-Konten wie WhatsApp,
+   Microsoft oder Signal.
+2. **Sicherer Ordner** löschen: *Einstellungen → Sicherheit und Datenschutz →
+   Weitere Sicherheitseinstellungen → Sicherer Ordner → Weitere Einstellungen →
+   Deinstallieren*. Vorher wichtige Inhalte herausholen.
+3. **Dual Messenger** abschalten: *Einstellungen → Erweiterte Funktionen →
+   Dual Messenger* und alle zweiten Apps entfernen.
+4. Ein vorhandenes **Arbeitsprofil** löschen.
+5. *Entwickleroptionen* aktivieren (7× auf *Einstellungen → Telefoninfo →
+   Softwareinformationen → Buildnummer*) und **USB-Debugging** einschalten.
+
+Prüfen, ob alles weg ist:
+
+```powershell
+adb shell pm list users
+```
+
+```powershell
+adb shell dumpsys account
+```
+
+Es darf nur der Nutzer `0` erscheinen, und `Accounts: 0`.
+
+### 2. Installieren und Device Owner setzen
+
+```powershell
+adb install app\build\outputs\apk\release\app-release.apk
+```
+
+```powershell
+adb shell dpm set-device-owner com.dopamindetox.app/com.dopamindetox.feature.lockdown.ProtectionAdminReceiver
+```
+
+Erwartete Antwort: `Success: Device owner set to package …`
+
+Häufige Fehler:
+
+- *already some accounts on the device*: ein Konto ist noch da; die Ausgabe
+  von `dumpsys account` zeigt, welche App es angelegt hat.
+- *already several users on the device*: Sicherer Ordner, Dual Messenger
+  oder ein Arbeitsprofil existiert noch.
+
+Danach können alle Konten wieder hinzugefügt werden. Sicherer Ordner, Dual
+Messenger und Arbeitsprofile bleiben ab jetzt gesperrt.
+
+### 3. In der App
+
+1. App öffnen. Der Schritt *Device Owner* sollte grün sein.
+2. **Handy an die Vertrauensperson geben.** Sie schreibt die 10 Codes ab.
+   Screenshots sind in der App gesperrt.
+3. *Schutz jetzt aktivieren*.
+
+Ab hier sind USB-Debugging und Entwickleroptionen gesperrt.
+
+### 4. Prüfen
+
+- In der Statusleiste erscheint das VPN-Schlüsselsymbol, die App zeigt *Geschützt*.
+- *Einstellungen → Verbindungen → Weitere Verbindungseinstellungen → VPN* ist
+  nicht mehr änderbar.
+- Eine gesperrte Domain lädt nicht. Eine Google-Bildersuche ist gefiltert.
+- In Chrome unter `chrome://policy` stehen `URLBlocklist`,
+  `ForceGoogleSafeSearch` usw. mit Status *OK*.
+- **Android Auto im Auto testen.** Verbindet es nicht, in der App *Filter
+  während Android Auto pausieren* einschalten (kostet einen Code). Dann ist
+  der Filter während jeder Fahrt aus.
+- Andere Browser (Samsung Internet, Firefox, Opera …) in **Brick** sperren.
+  Manche haben eingebaute Proxys, die einen DNS-Filter umgehen.
+
+---
+
+## Updates
+
+ADB ist nach der Einrichtung gesperrt (außer im Entwicklermodus). Updates kommen als APK-Datei aufs
+Handy, zum Beispiel per Cloud oder USB-Dateiübertragung, und werden über
+*Eigene Dateien* installiert. Voraussetzung: dieselbe Paket-ID
+(Release-Build) und derselbe Signaturschlüssel. Die Deinstallationssperre
+blockiert Updates nicht.
+
+## Was bewusst offen bleibt
+
+- **Zurücksetzen über den Recovery-Modus** (Lauter + Power beim Start) lässt
+  sich auf Samsung-Geräten nicht verhindern. Es löscht das komplette Handy.
+- **"Find My Mobile"** über das Samsung-Konto kann das Handy aus der Ferne
+  löschen. Gleiche Konsequenz.
+- **URL-Muster** wirken nur in Chrome. Domains wirken überall.
+- Apps mit fest eingebauter verschlüsselter DNS-Auflösung an unbekannte
+  Server können den Filter umgehen. Gegen die bekannten Anbieter ist der
+  Filter gesperrt.
 
 ---
 
@@ -125,44 +238,17 @@ Falls das Shield **nicht** erscheint:
 
 ```
 DopaminDetox/
-├── DESIGN.md                          # Konzept-Doc, Source of Truth
-├── settings.gradle.kts                # Module-Includes, Repos, Feature-Previews
-├── build.gradle.kts                   # Root-Build (mostly leer, alles über Convention-Plugins)
-├── gradle/
-│   └── libs.versions.toml             # Version Catalog — einzige Stelle für Versionen
-├── build-logic/                       # Convention-Plugins (Application/Library/Compose/Hilt)
-├── app/                               # Aggregator-Modul mit MainActivity + Hilt-Root
+├── app/                      # MainActivity, ProtectionCoordinator, ReconcileWorker
 ├── core/
-│   └── core-ui/                       # Design-Tokens & DopaminDetoxTheme
-└── feature/
-    └── feature-blocking/              # AccessibilityService, ShieldActivity, MathChallenge
+│   ├── core-ui/              # Design-Tokens & Theme
+│   └── core-data/            # Einstellungen (DataStore), Notfallcodes (verschlüsselt)
+├── feature/
+│   ├── feature-filter/       # DNS-VPN, Sperrliste, SafeSearch
+│   ├── feature-lockdown/     # Device-Owner-Richtlinien, ProtectionManager (Code-Logik)
+│   └── feature-settings/     # Oberfläche: Einrichtung, Übersicht, Sperrlisten, Notfall
+└── build-logic/              # Convention-Plugins
 ```
 
-Architektur-Prinzipien:
-
-- **Modul-Abhängigkeiten**: `app` → `feature-*` → `core-*`. Kein
-  Feature-zu-Feature-Hop.
-- **Typesafe Project Accessors**: in Build-Files steht z.B.
-  `projects.core.coreUi` statt `project(":core:core-ui")`.
-- **Version Catalog**: alle Versionen + Bundles in `libs.versions.toml`.
-- **Convention-Plugins** (à la NowInAndroid): jedes Modul wählt seinen
-  "Plugin-Stack" aus, statt 50 Zeilen Boilerplate zu duplizieren.
-
----
-
-## Nächste Schritte (Phase 2, siehe DESIGN.md §15)
-
-- DataStore + Room als Persistenz-Schicht
-- Settings-UI (Blocklist-Editor, Schwierigkeit, Sleep Mode)
-- Journal Mode View
-- SleepModeController mit 22:00-06:00 als Default
-- Erste Notifications
-
-Phase-2-Branches starten ab dem `phase-1-skeleton`-Tag.
-
----
-
-## Lizenz / Hinweise
-
-Privates Projekt, keine offizielle Lizenz. Wenn du das hier durch Zufall
-liest und ähnliches bauen willst — gerne forken, ich freu mich.
+Der `ProtectionCoordinator` ist die einzige Stelle, die entscheidet, ob der
+Filter läuft und welche Richtlinien gelten. Der `ProtectionManager` ist die
+einzige Stelle, die Einstellungen aufweicht, und prüft dafür die Codes.

@@ -1,5 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<resources>
-    <string name="accessibility_service_label">DopaminDetox</string>
-    <string name="accessibility_service_description">DopaminDetox erkennt, wenn du eine geblockte App öffnest, und legt eine kurze Pause dazwischen. Es liest keine Fensterinhalte aus, nur welche App vorne ist.</string>
-</resources>

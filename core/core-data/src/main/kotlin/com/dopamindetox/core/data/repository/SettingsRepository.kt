@@ -1,109 +1,128 @@
 package com.dopamindetox.core.data.repository
 
-import com.dopamindetox.core.data.datastore.AppSettingsDataSource
+import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.core.MutablePreferences
+import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.booleanPreferencesKey
+import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.longPreferencesKey
+import androidx.datastore.preferences.core.stringSetPreferencesKey
 import com.dopamindetox.core.data.model.AppSettings
-import com.dopamindetox.core.data.model.Difficulty
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.map
 
-interface SettingsRepository {
-    fun observeSettings(): Flow<AppSettings>
-    suspend fun setDifficultyDefault(difficulty: Difficulty)
-    suspend fun setGrantDurationSeconds(seconds: Int)
-    suspend fun setAudioInBreathing(enabled: Boolean)
-    suspend fun setWeeklySummaryNotification(enabled: Boolean)
-    suspend fun setBlockNotifications(enabled: Boolean)
-
-    /**
-     * Schaltet den Adult-DNS-Block ein/aus.
-     *
-     * Direkt-Aufruf ist nur für HARDENING (false → true) erlaubt. Für das
-     * Ausschalten (true → false) MUSS der Pfad durch
-     * [com.dopamindetox.feature.cooldown.domain.CooldownManager.request]
-     * mit `ChangeRequest.DisableAdultBlock` gehen. Am Ende des 48h-Cooldowns
-     * ruft der Manager dann doch wieder diese Methode auf, deshalb ist die
-     * Signatur symmetrisch — die Disziplin liegt in der UI-Schicht.
-     */
-    suspend fun setAdultBlockEnabled(enabled: Boolean)
-
-    /**
-     * Phase 5: One-Way-Flag. Wird **nur** vom [AccessibilityWatchdog] gesetzt,
-     * wenn er erstmals beobachtet, dass Accessibility eingeschaltet ist. Der
-     * Setter akzeptiert technisch auch `false`, wir nutzen das aber nicht —
-     * die Erinnerung, dass Accessibility schon einmal ON war, soll persistent
-     * bleiben, sonst kann ein Nutzer den Gate durch App-Daten-Löschen aushebeln.
-     * Für Tests / Reinstall ist Datenlöschung trotzdem der einzige Weg, das
-     * Flag zurückzusetzen — das ist akzeptabel, weil Datenlöschung ohnehin
-     * Passphrase + Pendings + Stats killt.
-     */
-    suspend fun setAccessibilityEverEnabled(enabled: Boolean)
-
-    /**
-     * Phase 5: Ende-Zeitpunkt eines bewilligten Pause-Fensters für den
-     * Accessibility-Gate. Wird **ausschließlich** vom [CooldownManager.apply]
-     * gesetzt, nachdem eine [PauseAccessibilityProtection]-ChangeRequest den
-     * 48h-Cooldown durchlaufen hat. UI darf nur **lesen**, nie schreiben.
-     *
-     * `0L` (oder Werte aus der Vergangenheit) = keine aktive Pause = Gate ist
-     * scharf, sobald Accessibility off und [accessibilityEverEnabled] true.
-     */
-    suspend fun setAccessibilityProtectionPauseUntilEpochMs(epochMs: Long)
-
-    /**
-     * Phase 4f: User-asserted Bestätigung, dass Always-on VPN konfiguriert
-     * ist. Setter wird aus zwei Pfaden gerufen:
-     *
-     *  - Vom `SettingsViewModel.confirmAlwaysOnSetupComplete` nach
-     *    User-Bestätigung im AlertDialog (`true`).
-     *  - Vom `CooldownManager.apply(ChangeRequest.DisableAdultBlock)` nach
-     *    abgelaufenem 48h-Cooldown (`false`) — damit der Re-Enable-Pfad
-     *    sauber wieder in die Setup-Phase springt.
-     *
-     * Direkt-Aufruf mit `true` aus anderen Pfaden ist bewusst nicht
-     * vorgesehen — die Bestätigung muss aktiv per User-Tap kommen, damit
-     * der Hardening-Schritt eine bewusste Entscheidung bleibt.
-     */
-    suspend fun setAlwaysOnSetupConfirmed(confirmed: Boolean)
-}
-
+/**
+ * Einzige Quelle der Wahrheit für [AppSettings] (DataStore).
+ *
+ * Listen mit Zeitstempel (eigene Domains, URL-Muster) werden als
+ * `Set<String>` im Format `"<eintrag>|<epochMs>"` gespeichert.
+ */
 @Singleton
-class SettingsRepositoryImpl @Inject constructor(
-    private val source: AppSettingsDataSource,
-) : SettingsRepository {
+class SettingsRepository @Inject constructor(
+    private val dataStore: DataStore<Preferences>,
+) {
 
-    override fun observeSettings(): Flow<AppSettings> = source.settings
+    val settings: Flow<AppSettings> = dataStore.data.map { prefs ->
+        AppSettings(
+            setupCompleted = prefs[Keys.SETUP_COMPLETED] ?: false,
+            filterEnabled = prefs[Keys.FILTER_ENABLED] ?: false,
+            customBlockedDomains = decode(prefs[Keys.CUSTOM_DOMAINS]),
+            blockedUrlPatterns = decode(prefs[Keys.URL_PATTERNS]),
+            safeSearchEnforced = prefs[Keys.SAFE_SEARCH] ?: true,
+            youtubeRestricted = prefs[Keys.YOUTUBE_RESTRICTED] ?: true,
+            pauseUntilEpochMs = prefs[Keys.PAUSE_UNTIL] ?: 0L,
+            removalEffectiveAtEpochMs = prefs[Keys.REMOVAL_EFFECTIVE_AT] ?: 0L,
+            protectionRemoved = prefs[Keys.PROTECTION_REMOVED] ?: false,
+            pauseDuringAndroidAuto = prefs[Keys.PAUSE_DURING_ANDROID_AUTO] ?: false,
+            developerMode = prefs[Keys.DEVELOPER_MODE] ?: false,
+        )
+    }
 
-    override suspend fun setDifficultyDefault(difficulty: Difficulty) =
-        source.setDifficulty(difficulty)
+    suspend fun completeSetup() = dataStore.edit {
+        it[Keys.SETUP_COMPLETED] = true
+        it[Keys.FILTER_ENABLED] = true
+        it[Keys.PROTECTION_REMOVED] = false
+    }
 
-    override suspend fun setGrantDurationSeconds(seconds: Int) =
-        source.setGrantDurationSeconds(seconds.coerceIn(MIN_GRANT_SEC, MAX_GRANT_SEC))
+    suspend fun addCustomDomain(domain: String, nowMs: Long) =
+        dataStore.edit { it.addEntry(Keys.CUSTOM_DOMAINS, domain, nowMs) }
 
-    override suspend fun setAudioInBreathing(enabled: Boolean) =
-        source.setAudioInBreathing(enabled)
+    suspend fun removeCustomDomain(domain: String) =
+        dataStore.edit { it.removeEntry(Keys.CUSTOM_DOMAINS, domain) }
 
-    override suspend fun setWeeklySummaryNotification(enabled: Boolean) =
-        source.setWeeklySummaryNotification(enabled)
+    suspend fun addUrlPattern(pattern: String, nowMs: Long) =
+        dataStore.edit { it.addEntry(Keys.URL_PATTERNS, pattern, nowMs) }
 
-    override suspend fun setBlockNotifications(enabled: Boolean) =
-        source.setBlockNotifications(enabled)
+    suspend fun removeUrlPattern(pattern: String) =
+        dataStore.edit { it.removeEntry(Keys.URL_PATTERNS, pattern) }
 
-    override suspend fun setAdultBlockEnabled(enabled: Boolean) =
-        source.setAdultBlockEnabled(enabled)
+    suspend fun setSafeSearchEnforced(enabled: Boolean) =
+        dataStore.edit { it[Keys.SAFE_SEARCH] = enabled }
 
-    override suspend fun setAccessibilityEverEnabled(enabled: Boolean) =
-        source.setAccessibilityEverEnabled(enabled)
+    suspend fun setYoutubeRestricted(enabled: Boolean) =
+        dataStore.edit { it[Keys.YOUTUBE_RESTRICTED] = enabled }
 
-    override suspend fun setAccessibilityProtectionPauseUntilEpochMs(epochMs: Long) =
-        source.setAccessibilityProtectionPauseUntilEpochMs(epochMs)
+    suspend fun setPauseUntil(epochMs: Long) =
+        dataStore.edit { it[Keys.PAUSE_UNTIL] = epochMs }
 
-    override suspend fun setAlwaysOnSetupConfirmed(confirmed: Boolean) =
-        source.setAlwaysOnSetupConfirmed(confirmed)
+    suspend fun setRemovalEffectiveAt(epochMs: Long) =
+        dataStore.edit { it[Keys.REMOVAL_EFFECTIVE_AT] = epochMs }
 
-    private companion object {
-        // Spiegel der Tabelle in DESIGN.md §12.
-        const val MIN_GRANT_SEC = 60
-        const val MAX_GRANT_SEC = 15 * 60
+    suspend fun markProtectionRemoved() = dataStore.edit {
+        it[Keys.PROTECTION_REMOVED] = true
+        it[Keys.FILTER_ENABLED] = false
+        it[Keys.SETUP_COMPLETED] = false
+        it[Keys.REMOVAL_EFFECTIVE_AT] = 0L
+        it[Keys.PAUSE_UNTIL] = 0L
+    }
+
+    suspend fun setPauseDuringAndroidAuto(enabled: Boolean) =
+        dataStore.edit { it[Keys.PAUSE_DURING_ANDROID_AUTO] = enabled }
+
+    suspend fun setDeveloperMode(enabled: Boolean) =
+        dataStore.edit { it[Keys.DEVELOPER_MODE] = enabled }
+
+    // --- internals ---------------------------------------------------------
+
+    private fun decode(raw: Set<String>?): Map<String, Long> =
+        raw.orEmpty().mapNotNull { entry ->
+            val sep = entry.lastIndexOf('|')
+            if (sep <= 0) return@mapNotNull null
+            val value = entry.substring(0, sep)
+            val addedAt = entry.substring(sep + 1).toLongOrNull() ?: 0L
+            value to addedAt
+        }.toMap()
+
+    private fun MutablePreferences.addEntry(
+        key: Preferences.Key<Set<String>>,
+        value: String,
+        nowMs: Long,
+    ) {
+        val current = this[key].orEmpty()
+        if (current.any { it.substringBeforeLast('|') == value }) return
+        this[key] = current + "$value|$nowMs"
+    }
+
+    private fun MutablePreferences.removeEntry(
+        key: Preferences.Key<Set<String>>,
+        value: String,
+    ) {
+        this[key] = this[key].orEmpty().filterNot { it.substringBeforeLast('|') == value }.toSet()
+    }
+
+    private object Keys {
+        val SETUP_COMPLETED = booleanPreferencesKey("setup_completed")
+        val FILTER_ENABLED = booleanPreferencesKey("filter_enabled")
+        val CUSTOM_DOMAINS = stringSetPreferencesKey("custom_blocked_domains")
+        val URL_PATTERNS = stringSetPreferencesKey("blocked_url_patterns")
+        val SAFE_SEARCH = booleanPreferencesKey("safe_search_enforced")
+        val YOUTUBE_RESTRICTED = booleanPreferencesKey("youtube_restricted")
+        val PAUSE_UNTIL = longPreferencesKey("pause_until")
+        val REMOVAL_EFFECTIVE_AT = longPreferencesKey("removal_effective_at")
+        val PROTECTION_REMOVED = booleanPreferencesKey("protection_removed")
+        val PAUSE_DURING_ANDROID_AUTO = booleanPreferencesKey("pause_during_android_auto")
+        val DEVELOPER_MODE = booleanPreferencesKey("developer_mode")
     }
 }

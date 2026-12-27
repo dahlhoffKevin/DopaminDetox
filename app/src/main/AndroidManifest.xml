@@ -2,19 +2,15 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
 
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+
     <!--
-        Wir wollen wissen, welche Apps installiert sind, damit der Nutzer
-        sie zur Blocklist hinzufügen kann. Bei Sideload-Persönlichem-Gebrauch
-        unkritisch.
+        Für Brick und Android Auto: der Device Owner prüft, ob diese Apps
+        installiert sind, bevor er sie schützt bzw. am VPN vorbeilässt.
+        Bei Sideload-Eigengebrauch unkritisch.
     -->
     <uses-permission android:name="android.permission.QUERY_ALL_PACKAGES"
         tools:ignore="QueryAllPackagesPermission" />
-
-    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
-    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
-    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
-    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
-    <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
 
     <application
         android:name=".DopaminDetoxApp"
@@ -39,12 +35,8 @@
         </activity>
 
         <!--
-            Wir liefern die WorkManager-Configuration selbst (siehe
-            DopaminDetoxApp : Configuration.Provider), damit unsere
-            HiltWorkerFactory geladen wird. Daher den Default-Initializer
-            entfernen, sonst startet WorkManager mit der eingebauten
-            DefaultWorkerFactory und @HiltWorker-Worker schlagen mit
-            "Could not instantiate" fehl.
+            Eigene WorkManager-Konfiguration (HiltWorkerFactory, siehe
+            DopaminDetoxApp), daher den Default-Initializer entfernen.
         -->
         <provider
             android:name="androidx.startup.InitializationProvider"

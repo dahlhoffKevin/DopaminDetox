@@ -128,6 +128,11 @@ class FilterVpnService : VpnService() {
                 .addAddress(TUN_LOCAL_ADDRESS, 32)
                 .addDnsServer(TUN_DNS_ADDRESS)
                 .addRoute(TUN_DNS_ADDRESS, 32)
+                // Ohne diese Zeile gilt jedes App-VPN als getaktet, auch im
+                // WLAN; Apps wie Immich stellen dann ihre Synchronisation ein.
+                // `false` heißt "wie das Netz darunter": WLAN ungetaktet,
+                // Mobilfunk bleibt getaktet.
+                .setMetered(false)
             // Öffentliche DNS-Server ebenfalls in den Tunnel ziehen: fest
             // eingetragene UDP/53-Anfragen landen so trotzdem im Filter, und
             // DoH/DoT-Verbindungen zu diesen IPs (TCP) laufen ins Leere.

@@ -9,8 +9,8 @@ android {
 
     defaultConfig {
         applicationId = "com.dopamindetox.app"
-        versionCode = 2
-        versionName = "0.2.0-contentfilter"
+        versionCode = 4
+        versionName = "0.3.1"
     }
 
     buildTypes {
